@@ -1,0 +1,335 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2821
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 Copy and paste this complete codebase into Replit without modifications.\
+\
+Project structure:\
+```bash\
+.\
+\uc0\u9500 \u9472 \u9472  .gitignore\
+\uc0\u9500 \u9472 \u9472  README.md\
+\uc0\u9500 \u9472 \u9472  package.json\
+\uc0\u9500 \u9472 \u9472  index.js\
+\uc0\u9492 \u9472 \u9472  public\
+    \uc0\u9500 \u9472 \u9472  favicon.ico\
+    \uc0\u9500 \u9472 \u9472  index.html\
+    \uc0\u9492 \u9472 \u9472  script.js\
+```\
+\
+---\
+\
+### .gitignore\
+```gitignore\
+node_modules/\
+.env\
+.DS_Store\
+``` \
+\
+---\
+\
+### README.md\
+```markdown\
+# Secure Research Assistant\
+\
+A secure AI-powered research assistant that generates JSON-formatted research reports using OpenAI GPT-4 behind a Lemon Squeezy paywall.\
+\
+## Setup on Replit\
+\
+### Key Generation\
+\
+Follow these steps to generate the required API keys before deploying:\
+\
+1. **OpenAI API Key**:\
+   1. Go to https://platform.openai.com/account/api-keys\
+   2. Click **Create new secret key** and copy the string.\
+2. **Lemon Squeezy API Key & IDs**:\
+   1. Log in to your Lemon Squeezy dashboard.\
+   2. Navigate to **Settings \uc0\u8594  API** and generate a new API key.\
+   3. Under **Stores**, note your **Store ID**.\
+   4. Under **Products**, select your product and copy its **Variant ID**.\
+\
+### Deployment\
+\
+Once you have your keys, deploy the app on Replit:\
+\
+1. **Create a new Node.js Replit** and upload this code.\
+2. **Add a secret file** named `.env` in the Replit sidebar with these values:\
+   ```env\
+   OPENAI_API_KEY=sk-<your_openai_key>\
+   LEMON_SQUEEZY_API_KEY=<your_lemonsqueezy_api_key>\
+   LEMON_SQUEEZY_STORE_ID=<your_store_id>\
+   LEMON_SQUEEZY_VARIANT_ID=<your_variant_id>\
+   ```\
+3. **Install dependencies**: Run `npm install` in the Shell.\
+4. **Deploy**: Click **Run** to start the server at `https://<your-repl>.repl.co/`.\
+5. **Verify Node.js version**: Ensure you're on Node v16.x or later by running `node -v`.\
+6. **Restart (if needed)**: Click **Run** again after any changes to your environment.\
+\
+## Example Usage\
+\
+1. Navigate to `https://<your-repl>.repl.co/` in your browser.\
+2. Click **Buy Now** and complete the Lemon\'a0Squeezy purchase.\
+3. On the research form, enter a topic, choose length and options, then click **Generate Research Report**.\
+4. Watch the progress bar, then view, print, or save your report from the page.\
+\
+## Troubleshooting\
+\
+- **Module not found**: If you see `Error: Cannot find module`, run `npm install` and confirm dependencies in `package.json`.\
+- **Invalid API key**: Double-check values in your `.env` and restart the server.\
+- **Checkout errors**: Verify your Lemon\'a0Squeezy Store and Variant IDs are correct.\
+- **Network issues**: Ensure your Replit plan allows external HTTP requests.\
+\
+## How It Works\
+\
+1. Users complete a one-time Lemon\'a0Squeezy purchase to unlock access, setting a `purchased=true` cookie.\
+2. After purchase, the research form appears\'97enter topic, desired length, and any additional requirements.\
+3. The backend validates your input and calls OpenAI GPT\uc0\u8209 4 to craft a JSON\u8209 formatted report.\
+4. A live progress bar visualizes the server\'92s work, then the app renders the structured report in the browser.\
+\
+All API keys are securely stored in `.env`, ensuring no credentials are hardcoded.\
+```\
+\
+---\
+\
+### package.json\
+```json\
+\{\
+  "name": "research-assistant",\
+  "version": "1.0.0",\
+  "description": "A secure AI-powered research assistant with paywall",\
+  "main": "index.js",\
+  "scripts": \{ "start": "node index.js" \},\
+  "repository": \{ "type": "git", "url": "https://github.com/yourusername/research-assistant.git" \},\
+  "author": "Your Name <you@example.com>",\
+  "license": "MIT",\
+  "dependencies": \{\
+    "express": "^4.18.2",\
+    "cookie-parser": "^1.4.6",\
+    "dotenv": "^16.0.3",\
+    "express-rate-limit": "^6.7.0",\
+    "@openai/openai": "^4.1.0",\
+    "@lemonsqueezy/client": "^4.0.0"\
+  \}\
+\}\
+```\
+\
+---\
+\
+### index.js\
+```js\
+require('dotenv').config();\
+const express = require('express');\
+const path = require('path');\
+const cookieParser = require('cookie-parser');\
+const rateLimit = require('express-rate-limit');\
+const \{ Configuration, OpenAIApi \} = require('openai');\
+const \{ LemonSqueezy \} = require('@lemonsqueezy/client');\
+\
+// Validate environment variables\
+['OPENAI_API_KEY','LEMON_SQUEEZY_API_KEY','LEMON_SQUEEZY_STORE_ID','LEMON_SQUEEZY_VARIANT_ID'].forEach(key => \{\
+  if (!process.env[key]) \{ console.error(`Missing env var: $\{key\}`); process.exit(1); \}\
+\});\
+\
+const app = express();\
+// Rate limit API\
+app.use('/api/', rateLimit(\{ windowMs: 60000, max: 5 \}));\
+\
+const openai = new OpenAIApi(new Configuration(\{ apiKey: process.env.OPENAI_API_KEY \}));\
+const ls = new LemonSqueezy(process.env.LEMON_SQUEEZY_API_KEY);\
+\
+app.use(cookieParser());\
+app.use(express.json());\
+app.use(express.static(path.join(__dirname,'public')));\
+\
+// Validate payload\
+function validateGeneratePayload(req,res,next)\{\
+  const \{topic,wordCount\} = req.body;\
+  if(typeof topic!=='string'||!topic.trim())return res.status(400).json(\{error:'Invalid or missing "topic"'\});\
+  if(typeof wordCount!=='number'||wordCount<=0)return res.status(400).json(\{error:'Invalid or missing "wordCount"'\});\
+  next();\
+\}\
+\
+// Generate report\
+app.post('/api/generate',validateGeneratePayload, async(req,res)=>\{\
+  try\{\
+    const\{topic,wordCount,additionalReqs,includeReferences\}=req.body;\
+    let prompt=`I need a comprehensive research report on "$\{topic\}" of ~$\{wordCount\} words.`;\
+    if(additionalReqs)prompt+=` Include: $\{additionalReqs\}.`;\
+    if(includeReferences)prompt+=` Add citations and a references section.`;\
+    prompt+=` Structure as JSON with title, executive_summary, toc[], introduction, sections[], conclusion, references[].`;\
+\
+    const completion=await openai.createChatCompletion(\{\
+      model:'gpt-4',\
+      messages:[\{role:'system',content:'You are a helpful assistant.'\},\{role:'user',content:prompt\}],\
+      temperature:0.7\
+    \});\
+    res.json(\{content:completion.data.choices[0].message.content\});\
+  \}catch(err)\{console.error(err);res.status(500).json(\{error:err.message\});\}\
+\});\
+\
+// Checkout endpoint\
+app.post('/api/checkout', async(req,res)=>\{\
+  try\{\
+    const checkout=await ls.createCheckout(\{\
+      storeId:process.env.LEMON_SQUEEZY_STORE_ID,\
+      variantId:process.env.LEMON_SQUEEZY_VARIANT_ID,\
+      checkoutOptions:\{redirect_url:`$\{req.protocol\}://$\{req.get('host')\}/success`\}\
+    \});\
+    res.json(\{url:checkout.data.attributes.url\});\
+  \}catch(err)\{console.error(err);res.status(500).json(\{error:err.message\});\}\
+\});\
+\
+// Success redirect\
+app.get('/success',(req,res)=>\{\
+  res.cookie('purchased','true',\{maxAge:86400000\});\
+  res.redirect('/');\
+\});\
+\
+const PORT=process.env.PORT||3000;\
+app.listen(PORT,()=>console.log(`Server on port $\{PORT\}`));\
+```\
+\
+---\
+\
+### public/index.html\
+```html\
+<!DOCTYPE html>\
+<html lang="en">\
+<head>\
+  <meta charset="UTF-8" />\
+  <meta name="viewport" content="width=device-width, initial-scale=1" />\
+  <meta name="description" content="Secure AI-powered research assistant with paywall via Lemon Squeezy">\
+  <link rel="icon" href="/favicon.ico" />\
+  <script src="https://cdn.tailwindcss.com"></script>\
+  <script>\
+    tailwind.config = \{ darkMode: 'class', theme: \{ extend: \{ colors: \{ primary:\{DEFAULT:'#5D5CDE',dark:'#7776E3'\} \} \} \} \};\
+  </script>\
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>\
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js"></script>\
+  <script>\
+    if(window.matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark');\
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>e.matches?document.documentElement.classList.add('dark'):document.documentElement.classList.remove('dark'));\
+  </script>\
+</head>\
+<body class="bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 transition-colors duration-200">\
+  <noscript><div class="container mx-auto px-4 py-8 max-w-4xl text-red-600 bg-yellow-100 rounded-lg">JavaScript is required to use this app. Please enable JavaScript and reload the page.</div></noscript>\
+  <div class="container mx-auto px-4 py-8 max-w-4xl">\
+    <header class="mb-8">\
+      <h1 class="text-3xl font-bold text-primary dark:text-primary-dark mb-2">Secure Research Assistant</h1>\
+      <p class="text-gray-600 dark:text-gray-400">Generate comprehensive, detailed research reports on any topic</p>\
+    </header>\
+\
+    <!-- Paywall -->\
+    <div id="paywall" class="mb-8 p-6 bg-gray-100 dark:bg-gray-800 rounded-lg shadow">\
+      <h2 class="text-xl font-semibold mb-4">Purchase Access</h2>\
+      <p class="mb-4">Unlock unlimited research reports with a one-time purchase.</p>\
+      <button id="purchaseBtn" class="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition">Buy Now</button>\
+    </div>\
+\
+    <!-- Research Form -->\
+    <div id="researchForm" class="mb-8 p-6 bg-gray-100 dark:bg-gray-800 rounded-lg shadow hidden">\
+      <div class="mb-4"><label for="researchTopic" class="block text-sm font-medium mb-1">Research Topic</label><input type="text" id="researchTopic" class="p-2 w-full border rounded" placeholder="Enter a topic..."></div>\
+      <div class="mb-4"><label for="reportLength" class="block text-sm font-medium mb-1">Report Length</label><select id="reportLength" class="p-2 w-full border rounded"><option value="5">5 pages (~2500 words)</option><option value="7" selected>7 pages (~3500 words)</option><option value="10">10 pages (~5000 words)</option><option value="custom">Custom</option></select></div>\
+      <div id="customLengthContainer" class="mb-4 hidden"><label for="customLength" class="block text-sm font-medium mb-1">Custom Page Length</label><input type="number" id="customLength" min="1" max="15" class="p-2 w-full border rounded" placeholder="1-15 pages"></div>\
+      <div class="mb-4"><label for="additionalRequirements" class="block text-sm font-medium mb-1">Additional Requirements</label><textarea id="additionalRequirements" rows="3" class="p-2 w-full border rounded" placeholder="Any specifics?"></textarea></div>\
+      <div class="mb-6"><label class="flex items-center"><input type="checkbox" id="includeReferences" class="mr-2" checked>Include references and citations</label></div>\
+      <button id="generateReport" class="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition">Generate Research Report</button>\
+    </div>\
+\
+    <!-- Loading State -->\
+    <div id="loadingState" class="mb-8 p-6 bg-gray-100 dark:bg-gray-800 rounded-lg shadow text-center hidden">\
+      <div class="animate-pulse"><svg class="w-12 h-12 text-primary mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg><h2 class="text-xl font-semibold mb-2">Researching Your Topic</h2><p id="loadingMessage" class="mb-4">Gathering information...</p><div class="w-full bg-gray-200 rounded-full h-2.5 mb-4 overflow-hidden"><div id="progressBar" class="bg-primary h-2.5 rounded-full" style="width:10%"></div></div><p class="text-sm text-gray-500">This may take a few minutes</p></div>\
+    </div>\
+\
+    <!-- Report Container -->\
+    <div id="reportContainer" class="hidden">\
+      <div class="mb-4 flex justify-between items-center"><h2 class="text-2xl font-bold">Research Report</h2><div class="flex gap-2"><button id="toggleTableOfContents" class="px-3 py-1 bg-gray-200 rounded">Toggle Contents</button><button id="printReport" class="px-3 py-1 bg-gray-200 rounded">Print Report</button></div></div>\
+      <div id="tableOfContents" class="mb-6 p-4 bg-gray-100 rounded border"><h3 class="font-semibold mb-2">Contents</h3><ul id="tocList" class="list-disc pl-5"></ul></div>\
+      <div id="reportContent" class="prose max-w-none p-6 bg-white rounded shadow"></div>\
+    </div>\
+  </div>\
+  <script src="/script.js"></script>\
+</body>\
+</html>\
+```\
+\
+---\
+\
+### public/script.js\
+```js\
+window.addEventListener('DOMContentLoaded',()=>\{\
+  const paywall=document.getElementById('paywall');\
+  const form=document.getElementById('researchForm');\
+  const loading=document.getElementById('loadingState');\
+\
+  // Show form if bought\
+  if(document.cookie.includes('purchased=true'))\{paywall.classList.add('hidden');form.classList.remove('hidden');\}\
+\
+  // Purchase button\
+  document.getElementById('purchaseBtn').addEventListener('click',async()=>\{\
+    try\{\
+      const res=await fetch('/api/checkout',\{method:'POST'\});\
+      if(!res.ok)throw new Error(`Status $\{res.status\}`);\
+      const\{url\}=await res.json();window.location.href=url;\
+    \}catch(err)\{console.error('Checkout error:',err);alert('Unable to initiate purchase. Please try again.');\}\
+  \});\
+\
+  // Length toggle\
+  document.getElementById('reportLength').addEventListener('change',function()\{\
+    document.getElementById('customLengthContainer').classList.toggle('hidden',this.value!=='custom');\
+  \});\
+\
+  // Generate report\
+  document.getElementById('generateReport').addEventListener('click',async()=>\{\
+    const btn=document.getElementById('generateReport');btn.disabled=true;\
+    try\{\
+      const topic=document.getElementById('researchTopic').value.trim();\
+      if(!topic)\{alert('Enter a research topic.');return;\}\
+      let pages=document.getElementById('reportLength').value==='custom'?Number(document.getElementById('customLength').value):Number(document.getElementById('reportLength').value);\
+      if(!pages||pages<1)\{alert('Invalid page length.');return;\}\
+      const wordCount=pages*500;\
+      const additionalReqs=document.getElementById('additionalRequirements').value.trim();\
+      const includeReferences=document.getElementById('includeReferences').checked;\
+\
+      form.classList.add('hidden');loading.classList.remove('hidden');\
+      let progress=10;const bar=document.getElementById('progressBar'),msg=document.getElementById('loadingMessage'),msgs=['Gathering...','Examining...','Structuring...','Synthesizing...','Finalizing...'];\
+      const iv=setInterval(()=>\{if(progress>=90)\{clearInterval(iv);return;\}progress+=Math.random()*5+1;progress=Math.min(progress,90);bar.style.width=`$\{progress\}%`;msg.textContent=msgs[Math.floor(progress/20)];\},800);\
+\
+      const res=await fetch('/api/generate',\{method:'POST',headers:\{'Content-Type':'application/json'\},body:JSON.stringify(\{topic,wordCount,additionalReqs,includeReferences\})\});\
+      if(!res.ok)throw new Error(`Status $\{res.status\}`);\
+      const\{content\}=await res.json();const report=JSON.parse(content);\
+      clearInterval(iv);bar.style.width='100%';msg.textContent='Completed!';\
+      renderReport(report);loading.classList.add('hidden');document.getElementById('reportContainer').classList.remove('hidden');\
+    \}catch(err)\{console.error('Generate error:',err);alert('Error generating report. Please try again later.');loading.classList.add('hidden');form.classList.remove('hidden');\}\
+    finally\{document.getElementById('generateReport').disabled=false;\}\
+  \});\
+\
+  // Toggle TOC\
+  document.getElementById('toggleTableOfContents').addEventListener('click',()=>\{\
+    document.getElementById('tableOfContents').classList.toggle('hidden');\
+  \});\
+\
+  // Print\
+  document.getElementById('printReport').addEventListener('click',()=>window.print());\
+\
+  // Render report\
+  function renderReport(report)\{\
+    document.title=report.title;\
+    const tocList=document.getElementById('tocList');tocList.innerHTML='';\
+    report.toc.forEach(s=>\{const li=document.createElement('li');const a=document.createElement('a');a.href='#'+s.id;a.textContent=s.section;li.appendChild(a);tocList.appendChild(li);\});\
+    const rc=document.getElementById('reportContent');let html=`<h1 class="text-3xl font-bold mb-6">$\{DOMPurify.sanitize(report.title)\}</h1>`;\
+    html+=`<div class="mb-8"><h2 class="text-2xl font-semibold mb-3">Executive Summary</h2><div>$\{DOMPurify.sanitize(marked.parse(report.executive_summary))\}</div></div>`;\
+    html+=`<div class="mb-8"><h2 class="text-2xl font-semibold mb-3">Introduction</h2><div>$\{DOMPurify.sanitize(marked.parse(report.introduction))\}</div></div>`;\
+    report.sections.forEach(sec=>\{html+=`<div id="$\{sec.id\}" class="mb-8"><h2 class="text-2xl font-semibold mb-3">$\{DOMPurify.sanitize(sec.title)\}</h2><div>$\{DOMPurify.sanitize(marked.parse(sec.content))\}</div></div>`;\});\
+    html+=`<div class="mb-8"><h2 class="text-2xl font-semibold mb-3">Conclusion</h2><div>$\{DOMPurify.sanitize(marked.parse(report.conclusion))\}</div></div>`;\
+    if(report.references?.length)\{html+=`<div class="mb-8"><h2 class="text-2xl font-semibold mb-3">References</h2><ul class="list-decimal pl-5 space-y-1">`;report.references.forEach(r=>\{html+=`<li>$\{DOMPurify.sanitize(r)\}</li>`;\});html+=`</ul></div>`;\}\
+    rc.innerHTML=html;document.querySelectorAll('#tocList a').forEach(link=>\{link.addEventListener('click',e=>\{e.preventDefault();document.getElementById(link.getAttribute('href').slice(1)).scrollIntoView(\{behavior:'smooth'\});\});\});\
+  \}\
+\});\
+```\
+\
+}

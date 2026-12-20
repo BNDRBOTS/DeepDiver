@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# runtime data (embedded database, generated session secret)
+data/
+
+# local environment files
+.env
+.env.local
+.env.*.local
+
+# test and verification output
+coverage/
+artifacts/
+playwright-report/
+test-results/
+
+# editor / OS noise
+.DS_Store
+*.log
+
+# legacy/ is a frozen reference copy of the sanitized archive; keep it verbatim
+# (including its data/SECURITY-NOTE.md, which the data/ rule above would hide)
+!legacy/DeepDiverTool/data/

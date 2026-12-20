@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050507" />
+    <meta name="color-scheme" content="dark" />
+    <title>DeepDiver — AI research reports with sources and fact checks</title>
+    <meta
+      name="description"
+      content="Turn any question into a structured research report: executive summary, cited sections, references, and claim-by-claim fact verification."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="application-name" content="DeepDiver" />
+    <meta name="apple-mobile-web-app-title" content="DeepDiver" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="canonical" href="{{APP_URL}}/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DeepDiver" />
+    <meta property="og:url" content="{{APP_URL}}/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="DeepDiver — AI research reports with sources and fact checks" />
+    <meta
+      property="og:description"
+      content="Turn any question into a structured research report: executive summary, cited sections, references, and claim-by-claim fact verification."
+    />
+    <meta property="og:image" content="{{APP_URL}}/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:alt" content="DeepDiver — AI research reports with sources and fact checks" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DeepDiver — AI research reports with sources and fact checks" />
+    <meta
+      name="twitter:description"
+      content="Turn any question into a structured research report: executive summary, cited sections, references, and claim-by-claim fact verification."
+    />
+    <meta name="twitter:image" content="{{APP_URL}}/og-image.png" />
+    <meta name="twitter:image:alt" content="DeepDiver — AI research reports with sources and fact checks" />
+
+    <!-- Icons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Structured data: SoftwareApplication + WebSite -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "{{APP_URL}}/#website",
+            "url": "{{APP_URL}}/",
+            "name": "DeepDiver",
+            "description": "AI research assistant that turns a question into a structured, sourced, fact-checked report.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "{{APP_URL}}/#app",
+            "name": "DeepDiver",
+            "applicationCategory": "ProductivityApplication",
+            "applicationSubCategory": "Research assistant",
+            "operatingSystem": "Web",
+            "url": "{{APP_URL}}/",
+            "description": "Turn any question into a structured research report with an executive summary, cited sections, references, and claim-by-claim fact verification.",
+            "offers": {
+              "@type": "Offer",
+              "price": "19.99",
+              "priceCurrency": "USD",
+              "url": "{{APP_URL}}/checkout"
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div id="root"></div>
+    <noscript>
+      <main style="padding: 2rem; font-family: system-ui; color: #f7f8fb; background: #050507; min-height: 100vh">
+        <h1>DeepDiver</h1>
+        <p>DeepDiver needs JavaScript to generate research reports. Enable JavaScript and reload this page.</p>
+      </main>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
