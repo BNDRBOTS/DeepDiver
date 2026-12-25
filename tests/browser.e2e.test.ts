@@ -367,7 +367,7 @@ describeIfBrowser("browser E2E (real Chromium against the production build)", ()
   }, 60000);
 
   it("exposes the length control label and quick-example buttons", async () => {
-    const { page, log } = await openPage(VIEWPORTS[2]);
+    const { page } = await openPage(VIEWPORTS[2]);
     await page.goto(baseUrl, { waitUntil: "networkidle0" });
     const values = await page.evaluate(() => {
       const wordsLabel = document.querySelector<HTMLLabelElement>('label[for="words"]')?.textContent?.trim() ?? "";

@@ -20,7 +20,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ReportView from "@/components/ReportView";
 import { api, ApiError, makeIdempotencyKey, type ConfigResponse, type PurchaseStatusResponse } from "@/lib/api";
-import { formatDuration, formatEta, formatNumber } from "@/lib/format";
+import { formatEta, formatNumber } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import type {
   GenerationStatus,

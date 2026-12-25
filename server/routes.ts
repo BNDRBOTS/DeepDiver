@@ -13,7 +13,7 @@
  *   - Idempotency: POST /api/generate honours Idempotency-Key.
  *   - Errors: uniform { error, code } envelope; stack traces never leak.
  */
-import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from "express";
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { ZodError } from "zod";
 import type { AppConfig } from "./config";
@@ -522,6 +522,10 @@ export function createApiRouter(deps: RouteDeps): express.Router {
       }
       if ((err as Error).name === "UnsafeUrlError") {
         res.status(400).json({ error: (err as Error).message, code: "unsafe_url" });
+        return;
+      }
+      if (/abort|timed out|timeout|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|Upstream responded with HTTP/i.test((err as Error).message ?? "")) {
+        res.status(502).json({ error: "Upstream request failed", code: "upstream_error" });
         return;
       }
       sendError(res, err);

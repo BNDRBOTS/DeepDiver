@@ -2,7 +2,7 @@
  * Express application assembly. Exported as createApp() so tests can exercise
  * the real HTTP stack via supertest without binding a port.
  */
-import express, { type Express, type Request } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
@@ -146,6 +146,25 @@ export function createApp(deps: AppDeps): Express {
       });
     }
   }
+
+  /* ── body-parser errors (malformed JSON / oversized payloads) ───────
+   * express.json()/urlencoded() run before the router, so their errors
+   * never reach the router-level JSON error handler. Convert them here to
+   * the same {error, code} envelope instead of Express's HTML error page
+   * (which would leak a stack trace outside production). */
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(err);
+    const e = err as { status?: number; type?: string } | null;
+    if (e?.type === "entity.too.large" || e?.status === 413) {
+      res.status(413).json({ error: "Request body too large", code: "payload_too_large" });
+      return;
+    }
+    if (e?.status === 400 && (err instanceof SyntaxError || e?.type === "entity.parse.failed")) {
+      res.status(400).json({ error: "Request body is not valid JSON", code: "invalid_json" });
+      return;
+    }
+    next(err);
+  });
 
   return app;
 }

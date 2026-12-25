@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import request from "supertest";
-import { createHarness, cookieHeaderFrom, cookieFrom, type TestHarness } from "./helpers/testApp";
+import { createHarness, type TestHarness } from "./helpers/testApp";
 
 let h: TestHarness;
 

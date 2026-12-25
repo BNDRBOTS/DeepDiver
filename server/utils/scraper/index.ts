@@ -204,21 +204,21 @@ export class ScraperService {
     return { jobId, results };
   }
 
-  pseudocode(sessionId: string, userId: number | null, options: PseudocodeOptions): { jobId: string; results: PseudocodeResult[] } {
+  pseudocode(sessionId: string, userId: number | null, options: PseudocodeOptions, existingJobId?: string): { jobId: string; results: PseudocodeResult[] } {
     const session = this.getOwnedSession(sessionId, userId);
     const source = this.latestResultOfKind(session, "transform");
     if (!source) throw new ScraperError(409, "Run a transformation before generating pseudocode", "no_transform_result");
     const transforms = (Array.isArray(source.value) ? source.value : [source.value]) as TransformationResult[];
-    const jobId = `pseudocode_${randomUUID()}`;
+    const jobId = existingJobId ?? `pseudocode_${randomUUID()}`;
+    const results = transforms.map((t, i) => generatePseudocode(t, options, source.id ? `${source.id}#${i}` : undefined));
     taskLog.start(jobId, `pseudocode ${transforms.length} transformation(s)`);
     session.jobs.set(jobId, { kind: "pseudocode", status: "completed", queuedAt: Date.now(), startedAt: Date.now(), completedAt: Date.now() });
     taskLog.complete(jobId);
-    const results = transforms.map((t, i) => generatePseudocode(t, options, source.id ? `${source.id}#${i}` : undefined));
     session.results.set(jobId, results);
     return { jobId, results };
   }
 
-  render(sessionId: string, userId: number | null, options: RenderingOptions): { jobId: string; result: RenderingResult } {
+  render(sessionId: string, userId: number | null, options: RenderingOptions, existingJobId?: string): { jobId: string; result: RenderingResult } {
     const session = this.getOwnedSession(sessionId, userId);
     const start = Date.now();
     const transformationData = session.results.get(options.transformationId);
@@ -245,7 +245,7 @@ export class ScraperService {
       rendered = typeof transformationData === "string" ? transformationData : JSON.stringify(transformationData, null, 2);
       if (includeOriginal) rendered += `\n\n--- Original data ---\n\n${JSON.stringify(this.findSource(session, options.transformationId), null, 2)}`;
     }
-    const jobId = `render_${randomUUID()}`;
+    const jobId = existingJobId ?? `render_${randomUUID()}`;
     taskLog.start(jobId, `render as ${format}`);
     const result: RenderingResult = {
       transformationId: options.transformationId,
@@ -276,6 +276,8 @@ export class ScraperService {
     for (const job of session.jobs.values()) counts[job.status]++;
     return {
       sessionId: session.id,
+      userId: session.userId,
+      inProgress: session.inProgress,
       completed: session.completed,
       createdAt: session.createdAt,
       tasks: counts,
@@ -376,25 +378,13 @@ export class ScraperService {
             job.completedAt = Date.now();
           } else if (job.kind === "pseudocode") {
             const options = (session.results.get(`__pending_pseudocode__${jobId}`) as PseudocodeOptions | undefined) ?? {};
-            const { results } = this.pseudocode(sessionId, session.userId, options);
-            session.results.set(jobId, results);
+            this.pseudocode(sessionId, session.userId, options, jobId);
             session.results.delete(`__pending_pseudocode__${jobId}`);
-            const entry = session.jobs.get(jobId);
-            if (entry) {
-              entry.status = "completed";
-              entry.completedAt = Date.now();
-            }
           } else if (job.kind === "render") {
             const options = session.results.get(`__pending_render__${jobId}`) as RenderingOptions | undefined;
             if (!options) throw new ScraperError(400, "Job has no payload", "job_invalid");
-            const { result } = this.render(sessionId, session.userId, options);
-            session.results.set(jobId, result);
+            this.render(sessionId, session.userId, options, jobId);
             session.results.delete(`__pending_render__${jobId}`);
-            const entry = session.jobs.get(jobId);
-            if (entry) {
-              entry.status = "completed";
-              entry.completedAt = Date.now();
-            }
           }
         } catch (err) {
           job.status = "failed";

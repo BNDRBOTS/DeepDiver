@@ -322,6 +322,8 @@ export class ResearchEngine {
       await this.progress(run, "outline", 5, "Designing research structure");
       const outlineRaw = await this.model.completeJson<unknown>({
         kind: "outline",
+        topic: request.topic,
+        targetWords: request.wordCount,
         system: "You are a research director. Return strictly valid JSON.",
         user: `Create a detailed research report outline on "${request.topic}" targeting about ${request.wordCount} words.${request.additionalRequirements ? ` Special requirements: ${request.additionalRequirements}` : ""}${request.includeReferences ? " The report must cite sources." : ""}\n\nReturn JSON: { "title": string, "outline": [ { "title": string, "word_count": number, "key_points": string[], "subsections": [ { "title": string, "word_count": number, "key_points": string[] } ] } ] }. Provide 4-8 main sections, each with 2-4 subsections.`,
         maxTokens: 3000,
@@ -335,6 +337,9 @@ export class ResearchEngine {
       await this.progress(run, "introduction", 18, "Drafting executive summary and introduction");
       const frontRaw = await this.model.completeJson<Record<string, unknown>>({
         kind: "introduction",
+        topic: request.topic,
+        targetWords: request.wordCount,
+        sectionTitles: outline.outline.map((s) => s.title),
         system: "You are an expert research writer. Return strictly valid JSON.",
         user: `Write the executive summary (250-350 words) and introduction (400-700 words) for a report titled "${outline.title}" on "${request.topic}". Outline: ${JSON.stringify(outline.outline.map((s) => s.title))}.${request.additionalRequirements ? ` Requirements: ${request.additionalRequirements}` : ""}\nReturn JSON: { "executive_summary": string, "introduction": string, "toc": string[] }.`,
         maxTokens: 3000,
@@ -360,6 +365,10 @@ export class ResearchEngine {
         await this.progress(run, "sections", pct, `Writing section ${i + 1}/${outline.outline.length}: ${sec.title}`);
         const raw = await this.model.completeJson<unknown>({
           kind: "section",
+          topic: request.topic,
+          targetWords: sec.word_count ?? request.wordCount,
+          sectionTitle: sec.title,
+          sectionTitles: sectionTitles.slice(0, i),
           system: "You are a subject-matter expert writing one section of a research report. Return strictly valid JSON.",
           user: `Write the "${sec.title}" section for the report "${outline.title}" on "${request.topic}". Target roughly ${sec.word_count ?? 500} words. Key points: ${JSON.stringify(sec.key_points ?? [])}. Subsections: ${JSON.stringify(sec.subsections.map((s) => ({ title: s.title, key_points: s.key_points ?? [] })))}. Previous sections: ${JSON.stringify(sectionTitles.slice(0, i))}.${request.includeReferences ? " Include (Author, Year) style citations where specific claims are made." : ""}\nReturn JSON: { "title": string, "content": string, "subsections": [ { "title": string, "content": string } ] }.`,
           maxTokens: 6000,
@@ -379,6 +388,9 @@ export class ResearchEngine {
       await this.progress(run, "conclusion", 84, "Synthesizing conclusions");
       const conclusionRaw = await this.model.completeJson<Record<string, unknown>>({
         kind: "conclusion",
+        topic: request.topic,
+        targetWords: request.wordCount,
+        sectionTitles,
         system: "You are an expert research writer. Return strictly valid JSON.",
         user: `Write the conclusion (500-800 words) for "${outline.title}" on "${request.topic}". Sections covered: ${JSON.stringify(sectionTitles)}.\nReturn JSON: { "conclusion": string }.`,
         maxTokens: 3000,
@@ -393,6 +405,8 @@ export class ResearchEngine {
         await this.progress(run, "references", 90, "Compiling references");
         const refRaw = await this.model.completeJson<Record<string, unknown>>({
           kind: "references",
+          topic: request.topic,
+          targetWords: request.wordCount,
           system: "You are referencing an academic report. Return strictly valid JSON.",
           user: `Provide at least 8 real, verifiable references for the report "${outline.title}" on "${request.topic}". Prefer well-known primary sources.\nReturn JSON: { "references": string[] }.`,
           maxTokens: 2000,
@@ -496,7 +510,22 @@ export class ResearchEngine {
         }
       }
     } catch (err) {
-      if (err instanceof Error && err.message === "__cancelled__") return;
+      if (err instanceof Error && err.message === "__cancelled__") {
+        // Cancelled via shutdown (or a cancel() whose transition raced us):
+        // persist the terminal state so the row is not left as a zombie
+        // in_progress. If cancel() already transitioned, the DB trigger
+        // rejects this and we swallow it.
+        try {
+          await this.transition(sessionId, "cancelled", {
+            currentTask: "Cancelled",
+            status: "cancelled",
+            error: "Cancelled",
+          });
+        } catch {
+          /* already terminal */
+        }
+        return;
+      }
       const message = err instanceof ModelError ? err.message : err instanceof Error ? err.message : "Research generation failed";
       const current = await this.getStatus(sessionId).catch(() => null);
       try {

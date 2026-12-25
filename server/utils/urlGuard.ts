@@ -51,14 +51,53 @@ function isPrivateIPv4(ip: string): boolean {
   );
 }
 
+/** Parse an IPv6 literal into 8 hextets, or null when malformed. */
+function parseIPv6Groups(ip: string): number[] | null {
+  let addr = ip.toLowerCase();
+  // Embedded IPv4 tail (::ffff:127.0.0.1) → two hextets.
+  const dotted = addr.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (dotted) {
+    const v = dotted.slice(1).map((n) => Number.parseInt(n, 10));
+    if (v.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    const hi = ((v[0] << 8) | v[1]).toString(16);
+    const lo = ((v[2] << 8) | v[3]).toString(16);
+    addr = `${addr.slice(0, dotted.index)}${hi}:${lo}`;
+  }
+  const halves = addr.split("::");
+  if (halves.length > 2) return null;
+  const parseSide = (side: string): number[] | null => {
+    if (side === "") return [];
+    const parts = side.split(":");
+    const nums: number[] = [];
+    for (const part of parts) {
+      if (!/^[0-9a-f]{1,4}$/.test(part)) return null;
+      nums.push(Number.parseInt(part, 16));
+    }
+    return nums;
+  };
+  const head = parseSide(halves[0]);
+  if (head === null) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const tail = parseSide(halves[1]);
+  if (tail === null || head.length + tail.length >= 8) return null;
+  return [...head, ...Array.from({ length: 8 - head.length - tail.length }, () => 0), ...tail];
+}
+
 function isPrivateIPv6(ip: string): boolean {
-  const lower = ip.toLowerCase();
-  if (lower === "::" || lower === "::1") return true;
-  if (lower.startsWith("fe80") || lower.startsWith("fc") || lower.startsWith("fd")) return true; // link-local + ULA
-  if (lower.startsWith("ff")) return true; // multicast
-  // IPv4-mapped ::ffff:a.b.c.d
-  const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return isPrivateIPv4(mapped[1]);
+  const g = parseIPv6Groups(ip);
+  if (!g) return true; // unparseable → unsafe (callers only pass isIP-verified input)
+  const [h0, h1, h2, h3, h4, h5, h6, h7] = g;
+  if (g.every((x) => x === 0)) return true; // :: unspecified
+  if (g.slice(0, 7).every((x) => x === 0) && h7 === 1) return true; // ::1 loopback
+  if ((h0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((h0 & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
+  if ((h0 & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  // IPv4-mapped (::ffff:a.b.c.d, any spelling incl. ::ffff:7f00:1) and the
+  // deprecated IPv4-compatible form (::a.b.c.d): classify by embedded IPv4.
+  const embeddedPrefixZero = [h0, h1, h2, h3, h4].every((x) => x === 0);
+  if (embeddedPrefixZero && (h5 === 0xffff || h5 === 0)) {
+    return isPrivateIPv4(`${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`);
+  }
   return false;
 }
 

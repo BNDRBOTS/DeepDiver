@@ -59,8 +59,11 @@ fi
   echo "chromium: $CHROMIUM_NOTE"
 } | tee -a "$REPORT"
 
-# ── 1. typecheck ─────────────────────────────────────────────────────────────
+# ── 1. typecheck + lint ──────────────────────────────────────────────────────
 step "TypeScript typecheck" npx tsc --noEmit
+
+# ── 1b. lint ─────────────────────────────────────────────────────────────────
+step "ESLint" npm run lint
 
 # ── 2. brand assets ──────────────────────────────────────────────────────────
 step "Regenerate raster assets" node scripts/generate-assets.mjs

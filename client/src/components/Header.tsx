@@ -1,5 +1,4 @@
 import { Link } from "wouter";
-import { Moon, Sun } from "lucide-react";
 import Logo from "./Logo";
 
 interface HeaderProps {
